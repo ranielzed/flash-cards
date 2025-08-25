@@ -1,48 +1,46 @@
 import { UPDATE_CARDS, SHOW_CARD, GET_RIGHT, GET_WRONG, SAVE_CHOICES } from '../actions/data.js';
 import { LOAD_STATS } from '../actions/app.js';
+import { createSelector } from 'reselect';
 
 const app = (state = {cards:{}, stats:{}, categories:[]}, action) => {
   let json, value;
   switch (action.type) {
     case UPDATE_CARDS:
-      return Object.assign({}, state, {
-        cards: Object.assign({}, state.cards, {
-          [action.hint]: action.cards
-        })}
-      );
-      // return {
-      //   ...state,
-      //   cards: {...state.cards, [action.hint]: action.cards}
-      // }
+      return {
+        ...state,
+        cards: {...state.cards, [action.category]: action.cards}
+      }
     case LOAD_STATS:
-      return Object.assign({}, state, {stats: action.stats});
-      // return {
-      //   ...state,
-      //   stats: action.stats
-      // }
+      return {
+        ...state,
+        stats: action.stats
+      }
     case SHOW_CARD:
-      return Object.assign({}, state, {activeCard: action.card});
-      // return {
-      //   ...state,
-      //   activeCard: action.card
-      // }
+      let activeCard;
+      if (window.location.hash === '#test') {
+        activeCard = {category: 'hiragana', index: 0};
+      } else {
+        activeCard = action.card;  // {category, index}
+      }
+      return {
+        ...state,
+        activeCard
+      }
     case GET_RIGHT:
     case GET_WRONG:
       // Save the stats to local storage. It doesn't matter that we overwrite
       // the previous state, that's the whole point of Redux :)
       const newStats = stats(state.stats, action);
-      return Object.assign({}, state, {stats: newStats, activeCard: null});
-      // return {
-      //   ...state,
-      //   stats: newStats,
-      //   activeCard: null
-      // }
+      return {
+        ...state,
+        stats: newStats,
+        activeCard: null
+      }
     case SAVE_CHOICES:
-      return Object.assign({}, state, {categories: action.categories});
-      // return {
-      //   ...state,
-      //   categories: action.categories
-      // }
+      return {
+        ...state,
+        categories: action.categories
+      }
     default:
       return state;
   }
@@ -56,17 +54,16 @@ const stats = (state = {}, action) => {
   switch (action.type) {
     case GET_RIGHT:
     case GET_WRONG:
-      return Object.assign({}, state, {[action.card.hint]: byHint(state[action.card.hint], action)});
-      // return {
-      //   ...state,
-      //   [action.card.hint]: byHint(state[action.card.hint], action)
-      // };
+      return {
+        ...state,
+        [action.card.category]: byCategory(state[action.card.category], action)
+      };
     default:
       return state;
   }
 }
 
-const byHint = (state = {}, action) => {
+const byCategory = (state = {}, action) => {
   // example: { も:{right:2,wrong:7}, に:{right:1} }
   const card = action.card;
   switch (action.type) {
@@ -75,11 +72,10 @@ const byHint = (state = {}, action) => {
       if (card.question === '') {
         return state;
       }
-      return Object.assign({}, state, {[card.question]: question(state[card.question], action)});
-      // return {
-      //   ...state,
-      //   [card.question]: question(state[card.question], action)
-      // };
+      return {
+        ...state,
+        [card.question]: question(state[card.question], action)
+      };
     default:
       return state;
   }
@@ -101,5 +97,23 @@ const question = (state = {right: 0, wrong: 0}, action) => {
       return state;
   }
 }
+
+const cardsSelector =  state => state.data.cards;
+const activeCardSelector =  state => state.data.activeCard;
+
+export const cardSelector = createSelector(
+  cardsSelector,
+  activeCardSelector,
+  (cards, activeCard) => {
+    const activeCardData = cards[activeCard.category][activeCard.index];
+
+    return {
+      question: activeCardData.jp,
+      answers: [].concat(activeCardData.en),
+      category: activeCard.category,
+      mnemonic: activeCardData.mnemonic
+    }
+  }
+);
 
 export default app;
